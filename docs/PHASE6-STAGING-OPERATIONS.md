@@ -91,3 +91,29 @@ Production remains blocked until all of the following are evidenced:
 ## Rollback
 
 For Preview issues, pause or delete the Preview deployment/project through Vercel controls. Do not roll back or change the production FM-001 deployment from this staging workflow. Preserve logs and the GitHub commit reference for incident review.
+
+
+## Execution status — 1 December 2026
+
+| Control | Result | Evidence / next action |
+| --- | --- | --- |
+| GitHub feature branch | Created | `feat/phase6-enterprise-staging-2026-12` |
+| Draft Pull Request | Open | PR #24 targeting `main`; not merged |
+| GitHub Actions CI | Passed | Run #46670762614; static checks and unit tests succeeded |
+| Vercel team context | Located | Team `Eramarindo Trinity`; Hobby plan |
+| Vercel project creation | Blocked | Vercel API returned HTTP 403 Forbidden for project creation. Team administrator must grant project-creation permission or create the staging project in the team console. |
+| Vercel Git-linked projects | None visible | Deployment context reported no linked project for this repository; no Preview deployment exists from this Phase 6 branch. |
+| Dedicated Neon staging project | Blocked | Neon project-create returned HTTP 400: `organization cannot contain HIPAA projects`, even with `settings.hipaa=false`. No Neon project or database was created. Neon organization policy/support must resolve the creation restriction before retry. |
+| Existing Analytics database | Unchanged | Existing project/branches were inspected only; no schema/data changes were run. |
+| Google Workspace OIDC | Pending | Requires approved Workspace domain and OAuth client configuration through the secret manager. |
+| Provider activation | Disabled | No API key, model, paid traffic, or provider allowlist was enabled. |
+| Production | Not authorized | No main-branch merge, Production deployment, custom domain, or production migration. |
+
+### Required unblock actions
+
+1. Vercel team administrator grants project-creation permission to the linked Eramarindo account, or creates the project `eramarindo-fm001-staging` in the Eramarindo Trinity team and links this repository.
+2. Neon organization administrator resolves the project-creation policy error and confirms the intended region, plan, and HIPAA eligibility settings for a non-HIPAA staging project.
+3. Workspace administrator supplies the approved Google Workspace domain and configures OAuth credentials directly in the authorized secret manager; do not transmit client secrets in chat or commit them to Git.
+4. After the project and credentials exist, rerun Preview deployment, database migration on a dedicated staging branch, authenticated smoke tests, and UAT.
+
+The CI pass verifies the existing FM-001 syntax and unit tests only. It is not evidence that Vercel deployment, database connectivity, Workspace sign-in, provider calls, or production readiness have passed.
