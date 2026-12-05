@@ -71,29 +71,26 @@ function validModels(models) {
 
 
 async function federationRequest(path, options = {}) {
-  const base = env.SUPABASE_URL;
-  const key = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY;
-  if (!base || !key) {
-    throw Object.assign(new Error("Federation database is not configured on this deployment"), { status: 503 });
+  const sql = (await import("./db.js")).getDb();
+  const [resource, query = ""] = path.split("?");
+  const allowed = { tasks: "tasks", task_runs: "task_runs", approval_events: "approval_events", integration_events: "integration_events" };
+  const table = allowed[resource];
+  if (!table) throw Object.assign(new Error("Unsupported federation resource"), { status: 400 });
+  if (!options.method || options.method === "GET") {
+    const params = new URLSearchParams(query);
+    const limit = Math.min(100, Math.max(1, Number(params.get("limit") || 50)));
+    const order = table === "tasks" ? "created_at" : table === "task_runs" ? "started_at" : "occurred_at";
+    return sql.unsafe(`SELECT * FROM federation.${table} ORDER BY ${order} DESC LIMIT $1`, [limit]);
   }
-  const response = await fetch(`${base.replace(/\/$/, "")}/rest/v1/${path}`, {
-    ...options,
-    headers: {
-      apikey: key,
-      authorization: `Bearer ${key}`,
-      "content-type": "application/json",
-      "accept-profile": "federation",
-      "content-profile": "federation",
-      ...(options.headers || {})
-    }
-  });
-  const raw = await response.text();
-  if (!response.ok) {
-    const error = new Error(`Federation database request failed (HTTP ${response.status})`);
-    error.status = 502;
-    throw error;
+  if (options.method === "POST" && table === "tasks") {
+    const body = JSON.parse(options.body || "{}");
+    const [task] = await sql`INSERT INTO federation.tasks
+      (task_id, correlation_id, title, description, task_type, priority, status, requires_approval, environment)
+      VALUES (${randomUUID()}, ${randomUUID()}, ${body.title}, ${body.description ?? null}, ${body.task_type || "general"}, ${body.priority || "normal"}, ${body.status || "pending_approval"}, ${body.requires_approval !== false}, ${body.environment || "development"})
+      RETURNING task_id, correlation_id, title, task_type, priority, status, requires_approval, environment, created_at`;
+    return [task];
   }
-  return raw ? JSON.parse(raw) : null;
+  throw Object.assign(new Error("Unsupported federation database operation"), { status: 405 });
 }
 
 function requestMessages(body) {
